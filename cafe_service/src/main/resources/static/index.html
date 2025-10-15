@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cafetería — Panel</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;max-width:900px;margin:24px auto;padding:0 12px}
+    h1{margin:0 0 8px}
+    .sucursal{opacity:.75;font-weight:600;margin-bottom:18px}
+    form, .card{display:grid;gap:12px;padding:16px;border:1px solid #ddd;border-radius:12px}
+    input,select,button{padding:10px 12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+    button{cursor:pointer}
+    .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+    .log{margin-top:16px;display:grid;gap:10px;max-height:340px;overflow:auto}
+    pre{background:#0b1020;color:#d6e1ff;padding:12px;border-radius:10px;margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .tiny{opacity:.7;font-size:13px}
+  </style>
+</head>
+<body>
+  <h1>Panel de Cafetería</h1>
+  <div class="sucursal" id="sucursal"></div>
+  <div class="card" id="status">
+    <strong>Estado de la sucursal</strong>
+    <div class="grid">
+      <div><div class="tiny">Branch</div><div id="st-branch">—</div></div>
+      <div><div class="tiny">Baristas</div><div id="st-baristas">—</div></div>
+      <div><div class="tiny">En cola</div><div id="st-queue">—</div></div>
+      <div><div class="tiny">Atendidos</div><div id="st-done">—</div></div>
+    </div>
+  </div>
+
+  <form id="frm">
+    <div class="grid">
+      <div>
+        <label>Cliente</label>
+        <input id="cliente" placeholder="Cliente-01" />
+      </div>
+      <div>
+        <label>Tipo de bebida</label>
+        <input id="tipo" placeholder="Latte / Mocha / Americano" />
+      </div>
+      <div>
+        <label>Timeout (seg)</label>
+        <input id="timeout" type="number" value="20" min="1" />
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit">Enviar pedido</button>
+      <button type="button" id="btnRandom">Pedido aleatorio</button>
+      <span class="tiny">Endpoint: <code>POST /api/orders</code></span>
+    </div>
+  </form>
+
+  <div class="card">
+    <strong>Última respuesta</strong>
+    <pre id="out">—</pre>
+    <div class="row tiny">Tip: abre también <code>http://localhost:8082/</code> para S1.</div>
+  </div>
+
+  <script>
+    const out = document.getElementById('out');
+    const sucEl = document.getElementById('sucursal');
+    sucEl.textContent = `Sucursal en ${location.origin}`;
+
+    const bebidas = ['Latte','Mocha','Cappuccino','Americano','Espresso','Frappe','Chai'];
+    const rnd = a => a[Math.floor(Math.random()*a.length)];
+
+    async function crearOrden(data){
+      out.textContent = 'Enviando…';
+      try{
+        const r = await fetch('/api/orders', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(data)
+        });
+        const j = await r.json();
+        out.textContent = JSON.stringify(j, null, 2);
+      }catch(e){
+        out.textContent = 'Error: '+e.message;
+      }
+    }
+
+    document.getElementById('frm').addEventListener('submit', ev=>{
+      ev.preventDefault();
+      crearOrden({
+        cliente: document.getElementById('cliente').value || 'Cliente-01',
+        tipo: document.getElementById('tipo').value || 'Latte',
+        timeout: Number(document.getElementById('timeout').value) || 20
+      });
+    });
+
+    document.getElementById('btnRandom').addEventListener('click', ()=>{
+      crearOrden({ cliente: 'Cliente-'+Math.floor(100+Math.random()*900), tipo: rnd(bebidas), timeout: 20 });
+    });
+
+    async function refreshStatus(){
+      try{
+        const r = await fetch('/api/status');
+        const s = await r.json();
+        document.getElementById('st-branch').textContent = s.branchId;
+        document.getElementById('st-baristas').textContent = s.baristas;
+        document.getElementById('st-queue').textContent = s.queueSize;
+        document.getElementById('st-done').textContent = s.completed;
+      }catch(e){
+        // opcional: mostrar error
+      }
+    }
+    refreshStatus();
+    setInterval(refreshStatus, 2000);
+  </script>
+</body>
+</html>
